@@ -44,3 +44,13 @@ mayo = ["oqs-sys/mayo"]
 ml_dsa = ["oqs-sys/ml_dsa"]
 slh_dsa = ["oqs-sys/slh_dsa"]
 uov = ["oqs-sys/uov"]
+
+[[example]]
+name = "ml_kem"
+path = "examples/ml_kem.rs"
+required-features = ["ml_kem"]
+
+[[example]]
+name = "ml_dsa"
+path = "examples/ml_dsa.rs"
+required-features = ["ml_dsa"]
