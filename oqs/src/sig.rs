@@ -367,12 +367,18 @@ impl Sig {
     }
 
     /// Sign a message
+    ///
+    /// Returns [`Error::InvalidLength`] if the secret key does not have the
+    /// length of a secret key of this algorithm.
     pub fn sign<'a, S: Into<SecretKeyRef<'a>>>(
         &self,
         message: &Message,
         sk: S,
     ) -> Result<Signature> {
         let sk = sk.into();
+        if sk.bytes.len() != self.length_secret_key() {
+            return Err(Error::InvalidLength);
+        }
         let sig = unsafe { self.sig.as_ref() };
         let func = sig.sign.unwrap();
         let mut sig = Signature {
@@ -397,6 +403,9 @@ impl Sig {
     }
 
     /// Sign a message with a context string
+    ///
+    /// Returns [`Error::InvalidLength`] if the secret key does not have the
+    /// length of a secret key of this algorithm.
     pub fn sign_with_ctx_str<'a, S: Into<SecretKeyRef<'a>>>(
         &self,
         message: &Message,
@@ -404,6 +413,9 @@ impl Sig {
         sk: S,
     ) -> Result<Signature> {
         let sk = sk.into();
+        if sk.bytes.len() != self.length_secret_key() {
+            return Err(Error::InvalidLength);
+        }
         let sig = unsafe { self.sig.as_ref() };
         let func = sig.sign_with_ctx_str.unwrap();
         let mut sig = Signature {
@@ -590,5 +602,36 @@ impl<'a> RustCryptoVerifier<sig::Signature> for Verifier<'a> {
             Ok(_) => Ok(()),
             Err(_) => Err(signature::Error::new()),
         }
+    }
+}
+
+#[cfg(test)]
+mod secret_key_length_tests {
+    use super::*;
+
+    #[test]
+    #[cfg(feature = "ml_dsa")]
+    fn test_sign_rejects_secret_key_of_other_algorithm() -> Result<()> {
+        crate::init();
+        let ml_dsa_44 = Sig::new(Algorithm::MlDsa44)?;
+        let ml_dsa_65 = Sig::new(Algorithm::MlDsa65)?;
+        // An ML-DSA-44 secret key is shorter than an ML-DSA-65 secret key, so
+        // liboqs would read past the end of its buffer.
+        let (_, sk) = ml_dsa_44.keypair()?;
+        assert!(sk.len() < ml_dsa_65.length_secret_key());
+        let message = [0u8; 32];
+        assert!(matches!(
+            ml_dsa_65.sign(&message, &sk),
+            Err(Error::InvalidLength)
+        ));
+        assert!(matches!(
+            ml_dsa_65.sign_with_ctx_str(&message, &[], &sk),
+            Err(Error::InvalidLength)
+        ));
+        assert!(matches!(
+            ml_dsa_65.sign_with_ctx_str(&message, b"context", &sk),
+            Err(Error::InvalidLength)
+        ));
+        Ok(())
     }
 }
