@@ -12,7 +12,14 @@ security notes, see the [repository README][root-readme].
 
 ## Quick start
 
-Add `oqs` to your `Cargo.toml`:
+> **Note:** This README documents the current development branch (`main`). The published `0.11.0`
+> crate on crates.io has a different feature set and bundles an older `liboqs` version (see
+> [#320](https://github.com/open-quantum-safe/liboqs-rust/issues/320)). To use the feature list and
+> examples documented here directly, run them from a checkout of `main` or depend on the Git
+> repository; if you depend on `0.11.0` from crates.io, check that release's documentation for its
+> supported features and algorithms.
+
+Add `oqs` to your `Cargo.toml` (for example, using the latest published release on crates.io):
 
 ```toml
 [dependencies]
@@ -62,7 +69,9 @@ Default features enable `oqs-sys/openssl`, `kems`, `sigs`, and `std`.
 - `vendored_openssl`: Build and link a vendored OpenSSL via `oqs-sys/vendored_openssl` (implies
   `vendored`).
 - `kems` (default): Compile with all supported KEMs enabled:
-  - `bike` (enabled automatically with `kems` on non-Windows, non-32-bit ARM targets)
+  - `bike` (enabled automatically with `kems` when building on non-Windows, non-32-bit ARM hosts;
+    because the current build-script checks are host-based, behavior may differ when
+    cross-compiling)
   - `classic_mceliece`
   - `frodokem`
   - `hqc`
@@ -74,5 +83,5 @@ Default features enable `oqs-sys/openssl`, `kems`, `sigs`, and `std`.
   - `falcon`
   - `mayo`
   - `ml_dsa`
-  - `slh_dsa`: SPHINCS+
+  - `slh_dsa`: SLH-DSA (FIPS 205, based on SPHINCS+)
   - `uov`
