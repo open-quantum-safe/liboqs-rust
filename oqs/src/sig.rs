@@ -138,6 +138,45 @@ macro_rules! implement_sigs {
                 }
 
                 #[test]
+                #[cfg(feature = $feat)]
+                $(#[$test_attr])*
+                fn test_signing_rejects_secret_key_of_wrong_length() -> Result<()> {
+                    crate::init();
+                    let message = [0u8; 100];
+                    let ctx_str = [0u8; 100];
+                    let sig = Sig::new(Algorithm::$sig)?;
+                    let sk_len = sig.length_secret_key();
+                    // Empty, undersized and oversized secret keys. The fixed
+                    // length check runs before liboqs is called, so it also
+                    // takes precedence over the error returned for a nonempty
+                    // context string on algorithms without context support.
+                    for len in [0, sk_len - 1, sk_len + 1] {
+                        let sk = SecretKey {
+                            bytes: alloc::vec![0u8; len],
+                        };
+                        assert!(
+                            matches!(sig.sign(&message, &sk), Err(Error::InvalidLength)),
+                            "sign() accepted a secret key of length {len} (expected {sk_len})"
+                        );
+                        assert!(
+                            matches!(
+                                sig.sign_with_ctx_str(&message, &[], &sk),
+                                Err(Error::InvalidLength)
+                            ),
+                            "sign_with_ctx_str() with an empty context accepted a secret key of length {len} (expected {sk_len})"
+                        );
+                        assert!(
+                            matches!(
+                                sig.sign_with_ctx_str(&message, &ctx_str, &sk),
+                                Err(Error::InvalidLength)
+                            ),
+                            "sign_with_ctx_str() with a nonempty context accepted a secret key of length {len} (expected {sk_len})"
+                        );
+                    }
+                    Ok(())
+                }
+
+                #[test]
                 fn test_enabled() {
                     crate::init();
                     if cfg!(feature = $feat) {
