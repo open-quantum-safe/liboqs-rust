@@ -2,7 +2,15 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 //! Friendly bindings to liboqs
 //!
-//! See the [`kem::Kem`](crate::kem::Kem) and [`sig::Sig`](crate::sig::Sig) structs for how to use this crate.
+//! Call [`init`] before using any cryptographic operations. With the default `std` feature
+//! enabled, [`init`] is thread-safe and safe to call more than once.
+//!
+//! See [`kem::Kem`] for key encapsulation mechanisms and [`sig::Sig`] for digital signatures.
+//! Operations return [`Result`] with [`Error`] (for example, [`Error::AlgorithmDisabled`] when
+//! a scheme is disabled at compile time or unavailable in `liboqs`).
+//!
+//! Standalone runnable examples are available in `oqs/examples/` (`ml_kem` and `ml_dsa`) and
+//! can be run with `cargo run -p oqs --example ml_kem` or `cargo run -p oqs --example ml_dsa`.
 //!
 //! # Example: Some signed KEX
 //!
