@@ -178,15 +178,20 @@ fn probe_includedir() -> PathBuf {
 
     let version = env!("CARGO_PKG_VERSION");
     let (_, liboqs_version) = version.split_once("+liboqs-").unwrap();
-    let &[major_version, minor_version, _] =
+    let &[major_version, minor_version, patch_version] =
         liboqs_version.split('.').collect::<Vec<_>>().as_slice()
     else {
         panic!("Failed to parse target liboqs version");
     };
     let minor_num: usize = minor_version.parse().unwrap();
+    // Drop any pre-release suffix (e.g. "-rc1") from the lower bound:
+    // pkg-config orders "0.16.0-rc1" after "0.16.0", so keeping it would
+    // reject the final release of the liboqs version we target.
+    let patch_version = patch_version.split('-').next().unwrap();
+    let lower_bound = format!("{}.{}.{}", major_version, minor_version, patch_version);
     let upper_bound = format!("{}.{}.0", major_version, minor_num + 1);
     let config = pkg_config::Config::new()
-        .range_version(liboqs_version..upper_bound.as_str())
+        .range_version(lower_bound.as_str()..upper_bound.as_str())
         .probe("liboqs");
 
     match config {
