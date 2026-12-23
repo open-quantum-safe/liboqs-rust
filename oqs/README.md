@@ -12,20 +12,6 @@ security notes, see the [repository README][root-readme].
 
 ## Quick start
 
-> **Note:** This README documents the current development branch (`main`). The published `0.11.0`
-> crate on crates.io has a different feature set and bundles an older `liboqs` version (see
-> [#320](https://github.com/open-quantum-safe/liboqs-rust/issues/320)). To use the feature list and
-> examples documented here directly, run them from a checkout of `main` or depend on the Git
-> repository; if you depend on `0.11.0` from crates.io, check that release's documentation for its
-> supported features and algorithms.
-
-Add `oqs` to your `Cargo.toml` (for example, using the latest published release on crates.io):
-
-```toml
-[dependencies]
-oqs = "0.11.0"
-```
-
 Call `oqs::init()` before using any cryptographic operations. With the default `std` feature
 enabled, `oqs::init()` is thread-safe and safe to call more than once.
 
@@ -45,7 +31,8 @@ fn main() -> oqs::Result<()> {
 
 ### Runnable examples
 
-Standalone examples for ML-KEM and ML-DSA are included in `examples/`:
+Standalone examples for ML-KEM and ML-DSA are included in `examples/` and can be run from a
+checkout of this repository:
 
 ```bash
 cargo run -p oqs --example ml_kem
