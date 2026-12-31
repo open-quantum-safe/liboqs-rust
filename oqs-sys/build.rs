@@ -187,7 +187,17 @@ fn probe_includedir() -> PathBuf {
     let upper_bound = format!("{}.{}.0", major_version, minor_num + 1);
     let config = pkg_config::Config::new()
         .range_version(liboqs_version..upper_bound.as_str())
-        .probe("liboqs");
+        .probe("liboqs")
+        .or_else(|err| match liboqs_version.split_once('-') {
+            // pkg-config orders "0.16.0-rc1" after "0.16.0", so the range
+            // above rejects the final release of a pre-release we target.
+            // Accept exactly that final release too.
+            Some((final_release, _)) => pkg_config::Config::new()
+                .exactly_version(final_release)
+                .probe("liboqs")
+                .map_err(|_| err),
+            None => Err(err),
+        });
 
     match config {
         Ok(lib) => lib.include_paths.first().cloned().unwrap(),
