@@ -178,21 +178,26 @@ fn probe_includedir() -> PathBuf {
 
     let version = env!("CARGO_PKG_VERSION");
     let (_, liboqs_version) = version.split_once("+liboqs-").unwrap();
-    let &[major_version, minor_version, patch_version] =
+    let &[major_version, minor_version, _] =
         liboqs_version.split('.').collect::<Vec<_>>().as_slice()
     else {
         panic!("Failed to parse target liboqs version");
     };
     let minor_num: usize = minor_version.parse().unwrap();
-    // Drop any pre-release suffix (e.g. "-rc1") from the lower bound:
-    // pkg-config orders "0.16.0-rc1" after "0.16.0", so keeping it would
-    // reject the final release of the liboqs version we target.
-    let patch_version = patch_version.split('-').next().unwrap();
-    let lower_bound = format!("{}.{}.{}", major_version, minor_version, patch_version);
     let upper_bound = format!("{}.{}.0", major_version, minor_num + 1);
     let config = pkg_config::Config::new()
-        .range_version(lower_bound.as_str()..upper_bound.as_str())
-        .probe("liboqs");
+        .range_version(liboqs_version..upper_bound.as_str())
+        .probe("liboqs")
+        .or_else(|err| match liboqs_version.split_once('-') {
+            // pkg-config orders "0.16.0-rc1" after "0.16.0", so the range
+            // above rejects the final release of a pre-release we target.
+            // Accept exactly that final release too.
+            Some((final_release, _)) => pkg_config::Config::new()
+                .exactly_version(final_release)
+                .probe("liboqs")
+                .map_err(|_| err),
+            None => Err(err),
+        });
 
     match config {
         Ok(lib) => lib.include_paths.first().cloned().unwrap(),
