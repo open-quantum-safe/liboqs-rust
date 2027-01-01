@@ -125,4 +125,98 @@ jobs:
       - name: Cargo clippy
         run: cargo clippy
 
+  reproducibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup set auto-self-update disable
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Verify reproducible vendored builds with OpenSSL
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rustc --version
+          cargo --version
+          pkg-config --modversion openssl
+
+          source_a="$(pwd -P)"
+          scratch="$(mktemp -d "$RUNNER_TEMP/oqs-repro.XXXXXX")"
+          source_b="$scratch/source B"
+          target_a="$scratch/target-a"
+          target_b="$scratch/target-b"
+
+          pin="$(git rev-parse HEAD:oqs-sys/liboqs)"
+
+          git worktree add --detach "$source_b" HEAD
+
+          git clone --shared --no-checkout \
+            "$source_a/oqs-sys/liboqs" \
+            "$source_b/oqs-sys/liboqs"
+
+          git -C "$source_b/oqs-sys/liboqs" checkout --detach "$pin"
+
+          cargo generate-lockfile
+          cp Cargo.lock "$source_b/Cargo.lock"
+
+          unset ZERO_AR_DATE RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+
+          export OQS_REPRODUCIBLE_BUILD=1
+          export CARGO_INCREMENTAL=0
+
+          build_reproducible() (
+            cd "$1"
+            export CARGO_TARGET_DIR="$2"
+            export CARGO_ENCODED_RUSTFLAGS="$(
+              printf '%s\037%s' \
+                "--remap-path-prefix=$(pwd -P)=/src" \
+                "--remap-path-prefix=$2=/target"
+            )"
+
+            cargo build --release --locked -p oqs --features vendored
+          )
+
+          capture_hashes() {
+            local root="$1"
+            local native sys rust
+
+            native="$(find "$root" -type f \
+              \( -path '*/out/lib/liboqs.a' \
+              -o -path '*/out/lib64/liboqs.a' \))"
+
+            sys="$(find "$root" -type f -name 'liboqs_sys-*.rlib')"
+            rust="$root/release/liboqs.rlib"
+
+            test -f "$native"
+            test -f "$sys"
+            test -f "$rust"
+
+            sha256sum "$native" | awk '{print $1 "  liboqs.a"}'
+            sha256sum "$sys" | awk '{print $1 "  liboqs_sys.rlib"}'
+            sha256sum "$rust" | awk '{print $1 "  liboqs.rlib"}'
+          }
+
+          build_reproducible "$source_a" "$target_a"
+          build_reproducible "$source_b" "$target_b"
+
+          cmp "$source_a/Cargo.lock" "$source_b/Cargo.lock"
+
+          capture_hashes "$target_a" > "$scratch/build-a.sha256"
+          capture_hashes "$target_b" > "$scratch/build-b.sha256"
+
+          cat "$scratch/build-a.sha256"
+          diff -u "$scratch/build-a.sha256" "$scratch/build-b.sha256"
+
 #  vim: set ft=yaml ts=2 sw=2 tw=0 et :

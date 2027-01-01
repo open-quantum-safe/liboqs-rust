@@ -42,23 +42,41 @@ fn build_from_source() -> PathBuf {
     let mut config = cmake::Config::new("liboqs");
     println!("cargo:rerun-if-env-changed=OQS_REPRODUCIBLE_BUILD");
 
-    if std::env::var_os("OQS_REPRODUCIBLE_BUILD").as_deref() == Some(std::ffi::OsStr::new("1")) {
-        let source_dir = std::env::current_dir()
-            .expect("Unable to determine oqs-sys source directory")
-            .canonicalize()
-            .expect("Unable to canonicalize oqs-sys source directory");
+    match std::env::var_os("OQS_REPRODUCIBLE_BUILD").as_deref() {
+        None => {}
+        Some(value) if value == std::ffi::OsStr::new("0") => {}
+        Some(value) if value == std::ffi::OsStr::new("1") => {
+            let target = std::env::var("TARGET").expect("Cargo TARGET is not set");
 
-        let source_dir = source_dir.to_str().expect("Non-UTF-8 source directory");
+            if target.contains("-apple-darwin") || target.contains("-linux-") {
+                let source_dir = std::env::current_dir()
+                    .expect("Unable to determine oqs-sys source directory")
+                    .canonicalize()
+                    .expect("Unable to canonicalize oqs-sys source directory");
 
-        let target = std::env::var("TARGET").expect("Cargo TARGET is not set");
+                let source_dir = source_dir.to_str().expect("Non-UTF-8 source directory");
 
-        if target.contains("-apple-darwin") {
-            config.env("ZERO_AR_DATE", "1");
+                assert!(
+                    !source_dir.chars().any(|ch| {
+                        ch.is_control() || matches!(ch, '"' | '\\' | '$' | '`' | ';' | '#' | '=')
+                    }),
+                    "OQS_REPRODUCIBLE_BUILD=1 cannot safely remap source path: {source_dir:?}"
+                );
+
+                if target.contains("-apple-darwin") {
+                    config.env("ZERO_AR_DATE", "1");
+                }
+
+                // CMake expects a command-line flag string.
+                // Quote the entire argument to preserve spaces in paths.
+                let flag = format!("\"-ffile-prefix-map={source_dir}=/src\"");
+                config.cflag(&flag);
+            } else {
+                println!("cargo:warning=OQS_REPRODUCIBLE_BUILD is unsupported for this target");
+            }
         }
-
-        if target.contains("-apple-darwin") || target.contains("-linux-") {
-            let flag = format!("-ffile-prefix-map={source_dir}=/src");
-            config.cflag(&flag);
+        Some(_) => {
+            println!("cargo:warning=OQS_REPRODUCIBLE_BUILD must be 0 or 1");
         }
     }
 
