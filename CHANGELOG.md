@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Added
+
+- Opt-in reproducible vendored liboqs builds on macOS and Linux via `OQS_REPRODUCIBLE_BUILD=1`. (#317)
+
 ### Changed
 
 - Renamed HQC wrapper variants to match latest liboqs naming:
